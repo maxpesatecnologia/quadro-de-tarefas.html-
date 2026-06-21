@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Meu Quadro de Tarefas</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f4f3f0;
+    --surface: #ffffff;
+    --surface2: #f0eeeb;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a1a;
+    --text2: #666;
+    --text3: #999;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111114;
+      --surface: #1c1c20;
+      --surface2: #242428;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.15);
+      --text: #f0f0f0;
+      --text2: #aaa;
+      --text3: #666;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: #1a1a2e;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  header h1 {
+    font-size: 15px;
+    font-weight: 500;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  header h1 i { font-size: 18px; }
+
+  .filter-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .pill {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 0.5px solid rgba(255,255,255,0.25);
+    cursor: pointer;
+    background: transparent;
+    color: rgba(255,255,255,0.7);
+    transition: all .15s;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .pill:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .pill.active-all   { background: rgba(255,255,255,0.2); color: #fff; border-color: rgba(255,255,255,0.5); }
+  .pill.active-alta  { background: #FAECE7; color: #993C1D; border-color: #D85A30; }
+  .pill.active-media { background: #FAEEDA; color: #854F0B; border-color: #BA7517; }
+  .pill.active-baixa { background: #E1F5EE; color: #0F6E56; border-color: #1D9E75; }
+
+  .board-wrap { padding: 20px; overflow-x: auto; }
+
+  .columns {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    min-width: max-content;
+  }
+
+  .col {
+    width: 240px;
+    background: var(--surface2);
+    border-radius: var(--radius-lg);
+    border: 0.5px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .col-header { padding: 12px 14px 10px; border-bottom: 0.5px solid var(--border); }
+
+  .col-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+
+  .col-name  { font-size: 13px; font-weight: 500; color: var(--text); }
+  .col-count {
+    font-size: 11px; padding: 2px 7px; border-radius: 10px;
+    background: var(--surface); border: 0.5px solid var(--border); color: var(--text2);
+  }
+
+  .progress-bar { height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width .4s; }
+  .col[data-col="backlog"] .progress-fill { background: #D85A30; }
+  .col[data-col="todo"]    .progress-fill { background: #EF9F27; }
+  .col[data-col="doing"]   .progress-fill { background: #1D9E75; }
+  .col[data-col="done"]    .progress-fill { background: #378ADD; }
+
+  .col-body {
+    padding: 8px; flex: 1; min-height: 60px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .col-body.drag-over {
+    background: rgba(55,138,221,0.08);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    cursor: grab;
+    transition: transform .1s, opacity .15s;
+  }
+  .card:hover  { border-color: var(--border2); transform: translateY(-1px); }
+  .card.dragging { opacity: .4; cursor: grabbing; }
+  .card.editing {
+    border-color: #378ADD;
+    box-shadow: 0 0 0 2px rgba(55,138,221,.12);
+    transform: none; cursor: default;
+  }
+
+  .card-top {
+    display: flex; align-items: flex-start;
+    justify-content: space-between; gap: 4px; margin-bottom: 8px;
+  }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.45; flex: 1; }
+
+  .card-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; flex-shrink: 0; }
+  .card:hover .card-actions { opacity: 1; }
+
+  .card-btn {
+    background: none; border: none; cursor: pointer;
+    color: var(--text3); font-size: 14px; padding: 2px 4px;
+    line-height: 1; border-radius: 4px;
+    transition: background .1s, color .1s;
+  }
+  .card-btn:hover           { background: var(--surface2); }
+  .card-btn.note-btn:hover  { color: #BA7517; }
+  .card-btn.note-btn.has-note { color: #BA7517; }
+  .card-btn.edit-btn:hover  { color: #185FA5; }
+  .card-btn.del-btn:hover   { color: #A32D2D; }
+
+  .card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 500; }
+  .badge-alta  { background: #FAECE7; color: #993C1D; }
+  .badge-media { background: #FAEEDA; color: #854F0B; }
+  .badge-baixa { background: #E1F5EE; color: #0F6E56; }
+
+  .card-tag { font-size: 10px; color: var(--text3); }
+
+  .note-preview {
+    margin-top: 8px; padding: 6px 8px;
+    background: #FAEEDA;
+    border-left: 2px solid #BA7517;
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    font-size: 11px; color: #633806;
+    line-height: 1.5; white-space: pre-wrap; word-break: break-word; cursor: default;
+  }
+  @media (prefers-color-scheme: dark) {
+    .note-preview { background: #2a2110; color: #FAC775; border-left-color: #EF9F27; }
+  }
+
+  .note-panel { margin-top: 8px; display: none; }
+  .note-panel.open { display: block; }
+
+  .note-panel textarea {
+    width: 100%; font-size: 12px; padding: 6px 8px;
+    border-radius: var(--radius-md);
+    border: 0.5px solid var(--border2);
+    background: var(--surface2); color: var(--text);
+    resize: vertical; min-height: 72px; max-height: 180px;
+    line-height: 1.5; outline: none;
+    font-family: inherit;
+  }
+  .note-panel textarea:focus {
+    border-color: #EF9F27;
+    box-shadow: 0 0 0 2px rgba(239,159,39,.15);
+  }
+
+  .note-actions { display: flex; gap: 6px; margin-top: 5px; }
+  .note-actions button {
+    flex: 1; font-size: 11px; padding: 4px;
+    border-radius: var(--radius-md); cursor: pointer;
+    border: 0.5px solid var(--border2);
+    transition: opacity .1s;
+  }
+  .btn-save-note  { background: #1a1a2e; color: #fff; border-color: #1a1a2e !important; }
+  .btn-save-note:hover { opacity: .85; }
+  .btn-close-note { background: none; color: var(--text2); }
+  .btn-close-note:hover { background: var(--surface); }
+
+  .edit-inline { display: flex; flex-direction: column; gap: 6px; }
+  .edit-inline input,
+  .edit-inline select {
+    width: 100%; font-size: 12px; padding: 4px 8px;
+    border-radius: var(--radius-md);
+    border: 0.5px solid var(--border2);
+    background: var(--surface2); color: var(--text);
+    height: 28px; outline: none;
+  }
+  .edit-inline input:focus,
+  .edit-inline select:focus {
+    border-color: #378ADD;
+    box-shadow: 0 0 0 2px rgba(55,138,221,.12);
+  }
+  .edit-inline .form-actions button {
+    flex: 1; font-size: 11px; padding: 4px;
+    border-radius: var(--radius-md); cursor: pointer;
+    border: 0.5px solid var(--border2);
+  }
+
+  .add-card-btn {
+    margin: 0 8px 8px; padding: 6px 10px; font-size: 12px;
+    color: var(--text2); background: none;
+    border: 0.5px dashed var(--border2);
+    border-radius: var(--radius-md); cursor: pointer;
+    text-align: left; width: calc(100% - 16px);
+    transition: background .15s;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .add-card-btn:hover { background: var(--surface); color: var(--text); }
+
+  .inline-form { margin: 0 8px 8px; display: none; }
+  .inline-form.open { display: block; }
+  .inline-form input,
+  .inline-form select {
+    width: 100%; margin-bottom: 6px; font-size: 12px;
+    padding: 5px 8px; border-radius: var(--radius-md);
+    border: 0.5px solid var(--border2);
+    background: var(--surface); color: var(--text);
+    height: 30px; outline: none;
+  }
+  .inline-form input:focus,
+  .inline-form select:focus {
+    border-color: #378ADD;
+    box-shadow: 0 0 0 2px rgba(55,138,221,.15);
+  }
+
+  .form-actions { display: flex; gap: 6px; }
+  .form-actions button {
+    flex: 1; font-size: 12px; padding: 5px;
+    border-radius: var(--radius-md); cursor: pointer;
+    border: 0.5px solid var(--border2); transition: opacity .1s;
+  }
+  .btn-confirm { background: #1a1a2e; color: #fff; border-color: #1a1a2e !important; }
+  .btn-confirm:hover { opacity: .85; }
+  .btn-cancel  { background: none; color: var(--text2); }
+  .btn-cancel:hover { background: var(--surface); }
+
+  .empty-col { font-size: 11px; color: var(--text3); text-align: center; padding: 12px 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><i class="ti ti-layout-kanban"></i> Meu Quadro de Tarefas</h1>
+  <div class="filter-group" id="filters">
+    <span class="pill active-all" data-filter="all">Todas</span>
+    <span class="pill" data-filter="alta">🔴 Alta</span>
+    <span class="pill" data-filter="media">🟡 Média</span>
+    <span class="pill" data-filter="baixa">🟢 Baixa</span>
+  </div>
+</header>
+
+<div class="board-wrap">
+  <div class="columns" id="board"></div>
+</div>
+
+<script>
+const COLS = [
+  { id: 'backlog', name: 'Backlog' },
+  { id: 'todo',    name: 'A fazer' },
+  { id: 'doing',   name: 'Em andamento' },
+  { id: 'done',    name: 'Concluído' },
+];
+const NOTE_COLS = ['todo', 'doing'];
+
+let tasks = [
+  { id: 1, title: 'Revisar design do dashboard',      col: 'backlog', prio: 'alta',  tag: 'Design', note: '' },
+  { id: 2, title: 'Atualizar dependências do projeto', col: 'backlog', prio: 'media', tag: 'Dev',    note: '' },
+  { id: 3, title: 'Criar testes unitários',            col: 'todo',    prio: 'alta',  tag: 'Dev',    note: 'Cobrir pelo menos 80% dos serviços principais. Ver pasta /tests.' },
+  { id: 4, title: 'Escrever documentação da API',      col: 'todo',    prio: 'baixa', tag: 'Docs',   note: '' },
+  { id: 5, title: 'Implementar login com Google',      col: 'doing',   prio: 'alta',  tag: 'Dev',    note: 'Usar OAuth 2.0. Credenciais no Vault do projeto.' },
+  { id: 6, title: 'Otimizar queries do banco',         col: 'doing',   prio: 'media', tag: 'Dev',    note: '' },
+  { id: 7, title: 'Deploy em produção',                col: 'done',    prio: 'baixa', tag: 'Infra',  note: '' },
+  { id: 8, title: 'Reunião de alinhamento semanal',    col: 'done',    prio: 'media', tag: 'Gestão', note: '' },
+];
+
+let nextId    = 100;
+let activeFilter = 'all';
+let dragging  = null;
+let editingId = null;
+let noteOpenId = null;
+
+function save() {
+  try { localStorage.setItem('tarefas_v3', JSON.stringify(tasks)); } catch(e) {}
+}
+
+function load() {
+  try {
+    const d = localStorage.getItem('tarefas_v3');
+    if (d) { tasks = JSON.parse(d); nextId = Math.max(...tasks.map(t => t.id), 99) + 1; }
+  } catch(e) {}
+}
+
+function prioLabel(p) { return { alta: 'Alta', media: 'Média', baixa: 'Baixa' }[p] || p; }
+
+function renderCard(task, colId) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.id = task.id;
+  const hasNote = NOTE_COLS.includes(colId);
+
+  if (editingId === task.id) {
+    card.classList.add('editing');
+    card.draggable = false;
+    card.innerHTML = `
+      <div class="edit-inline">
+        <input type="text" id="edit-title-${task.id}" value="${task.title.replace(/"/g,'&quot;')}" maxlength="80" placeholder="Título..."/>
+        <select id="edit-prio-${task.id}">
+          <option value="baixa"${task.prio==='baixa'?' selected':''}>🟢 Baixa prioridade</option>
+          <option value="media"${task.prio==='media'?' selected':''}>🟡 Média prioridade</option>
+          <option value="alta"${task.prio==='alta'?' selected':''}>🔴 Alta prioridade</option>
+        </select>
+        <input type="text" id="edit-tag-${task.id}" value="${task.tag}" maxlength="20" placeholder="Tag (ex: Dev, Design...)"/>
+        <div class="form-actions">
+          <button class="btn-confirm" data-save="${task.id}"><i class="ti ti-check" style="font-size:11px;margin-right:2px"></i>Salvar</button>
+          <button class="btn-cancel" data-editcancel="${task.id}">Cancelar</button>
+        </div>
+      </div>`;
+    setTimeout(() => {
+      const i = document.getElementById('edit-title-' + task.id);
+      if (i) { i.focus(); i.select(); }
+    }, 0);
+  } else {
+    card.draggable = true;
+    const noteActive = hasNote && noteOpenId === task.id;
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="card-title">${task.title}</span>
+        <div class="card-actions">
+          ${hasNote ? `<button class="card-btn note-btn${task.note ? ' has-note' : ''}" data-note="${task.id}" aria-label="Anotações"><i class="ti ti-notes"></i></button>` : ''}
+          <button class="card-btn edit-btn" data-edit="${task.id}" aria-label="Editar tarefa"><i class="ti ti-edit"></i></button>
+          <button class="card-btn del-btn"  data-del="${task.id}"  aria-label="Remover tarefa"><i class="ti ti-x"></i></button>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="badge badge-${task.prio}">${prioLabel(task.prio)}</span>
+        <span class="card-tag">${task.tag}</span>
+      </div>
+      ${hasNote && task.note && !noteActive ? `<div class="note-preview">${task.note}</div>` : ''}
+      ${hasNote ? `
+        <div class="note-panel${noteActive ? ' open' : ''}">
+          <textarea id="notetxt-${task.id}" placeholder="Adicione informações relevantes sobre esta tarefa...">${task.note}</textarea>
+          <div class="note-actions">
+            <button class="btn-save-note" data-savnote="${task.id}"><i class="ti ti-check" style="font-size:11px;margin-right:2px"></i>Salvar nota</button>
+            <button class="btn-close-note" data-closenote="${task.id}">Fechar</button>
+          </div>
+        </div>` : ''}
+    `;
+    if (noteActive) {
+      setTimeout(() => { const ta = document.getElementById('notetxt-' + task.id); if (ta) ta.focus(); }, 0);
+    }
+  }
+
+  card.addEventListener('dragstart', e => {
+    if (editingId === task.id || noteOpenId === task.id) return;
+    dragging = task.id;
+    setTimeout(() => card.classList.add('dragging'), 0);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  card.addEventListener('dragend', () => {
+    card.classList.remove('dragging');
+    document.querySelectorAll('.col-body').forEach(b => b.classList.remove('drag-over'));
+    dragging = null;
+  });
+  return card;
+}
+
+function render() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  COLS.forEach(col => {
+    const colTasks = tasks.filter(t => t.col === col.id);
+    const visible  = colTasks.filter(t => activeFilter === 'all' || t.prio === activeFilter);
+    const total    = colTasks.length;
+    const pct      = col.id === 'done' ? 100 : Math.min(Math.round((colTasks.filter(t => t.prio !== 'alta').length / Math.max(total, 1)) * 65), 95);
+
+    const el = document.createElement('div');
+    el.className = 'col';
+    el.dataset.col = col.id;
+    el.innerHTML = `
+      <div class="col-header">
+        <div class="col-title-row">
+          <span class="col-name">${col.name}</span>
+          <span class="col-count">${total}</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="col-body" id="body-${col.id}"></div>
+      <button class="add-card-btn" data-col="${col.id}">
+        <i class="ti ti-plus" style="font-size:12px"></i> Adicionar tarefa
+      </button>
+      <div class="inline-form" id="form-${col.id}">
+        <input type="text" placeholder="Título da tarefa..." id="inp-${col.id}" maxlength="80"/>
+        <select id="sel-${col.id}">
+          <option value="baixa">🟢 Baixa prioridade</option>
+          <option value="media" selected>🟡 Média prioridade</option>
+          <option value="alta">🔴 Alta prioridade</option>
+        </select>
+        <div class="form-actions">
+          <button class="btn-confirm" data-confirm="${col.id}">Adicionar</button>
+          <button class="btn-cancel"  data-cancel="${col.id}">Cancelar</button>
+        </div>
+      </div>
+    `;
+    board.appendChild(el);
+
+    const body = el.querySelector(`#body-${col.id}`);
+    if (visible.length === 0) {
+      body.innerHTML = `<p class="empty-col">${activeFilter !== 'all' ? 'Nenhuma tarefa neste filtro' : 'Nenhuma tarefa'}</p>`;
+    }
+    visible.forEach(task => body.appendChild(renderCard(task, col.id)));
+
+    body.addEventListener('dragover',  e => { e.preventDefault(); body.classList.add('drag-over'); });
+    body.addEventListener('dragleave', () => body.classList.remove('drag-over'));
+    body.addEventListener('drop', e => {
+      e.preventDefault();
+      body.classList.remove('drag-over');
+      if (dragging !== null) {
+        const t = tasks.find(t => t.id === dragging);
+        if (t) t.col = col.id;
+        dragging = null;
+        save(); render();
+      }
+    });
+  });
+
+  document.querySelectorAll('.add-card-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      editingId = null; noteOpenId = null;
+      const cid = btn.dataset.col;
+      document.querySelectorAll('.inline-form').forEach(f => f.classList.remove('open'));
+      document.getElementById('form-' + cid).classList.add('open');
+      document.getElementById('inp-' + cid).focus();
+    });
+  });
+
+  document.querySelectorAll('[data-confirm]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cid   = btn.dataset.confirm;
+      const inp   = document.getElementById('inp-' + cid);
+      const sel   = document.getElementById('sel-' + cid);
+      const title = inp.value.trim();
+      if (!title) { inp.focus(); return; }
+      tasks.push({ id: ++nextId, title, col: cid, prio: sel.value, tag: 'Novo', note: '' });
+      inp.value = '';
+      document.getElementById('form-' + cid).classList.remove('open');
+      save(); render();
+    });
+  });
+
+  document.querySelectorAll('[data-cancel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('form-' + btn.dataset.cancel).classList.remove('open');
+    });
+  });
+
+  document.querySelectorAll('[data-note]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.note);
+      noteOpenId = noteOpenId === id ? null : id;
+      editingId  = null;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-savnote]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.savnote);
+      const ta = document.getElementById('notetxt-' + id);
+      const t  = tasks.find(t => t.id === id);
+      if (t && ta) t.note = ta.value.trim();
+      noteOpenId = null;
+      save(); render();
+    });
+  });
+
+  document.querySelectorAll('[data-closenote]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      noteOpenId = null;
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-edit]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      noteOpenId = null;
+      document.querySelectorAll('.inline-form').forEach(f => f.classList.remove('open'));
+      editingId = parseInt(btn.dataset.edit);
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-save]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const id = parseInt(btn.dataset.save);
+      const t  = tasks.find(t => t.id === id);
+      if (t) {
+        const ti = document.getElementById('edit-title-' + id);
+        const pr = document.getElementById('edit-prio-'  + id);
+        const tg = document.getElementById('edit-tag-'   + id);
+        const newTitle = ti ? ti.value.trim() : '';
+        if (!newTitle) { ti && ti.focus(); return; }
+        t.title = newTitle;
+        t.prio  = pr ? pr.value : t.prio;
+        t.tag   = (tg && tg.value.trim()) || t.tag;
+      }
+      editingId = null;
+      save(); render();
+    });
+  });
+
+  document.querySelectorAll('[data-editcancel]').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); editingId = null; render(); });
+  });
+
+  document.querySelectorAll('[data-del]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      tasks = tasks.filter(t => t.id != btn.dataset.del);
+      if (editingId  == btn.dataset.del) editingId  = null;
+      if (noteOpenId == btn.dataset.del) noteOpenId = null;
+      save(); render();
+    });
+  });
+
+  document.querySelectorAll('.inline-form input').forEach(inp => {
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  inp.closest('.inline-form').querySelector('[data-confirm]')?.click();
+      if (e.key === 'Escape') inp.closest('.inline-form').querySelector('[data-cancel]')?.click();
+    });
+  });
+
+  document.querySelectorAll('.edit-inline input').forEach(inp => {
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  inp.closest('.edit-inline').querySelector('[data-save]')?.click();
+      if (e.key === 'Escape') inp.closest('.edit-inline').querySelector('[data-editcancel]')?.click();
+    });
+  });
+}
+
+document.getElementById('filters').addEventListener('click', e => {
+  const pill = e.target.closest('.pill');
+  if (!pill) return;
+  activeFilter = pill.dataset.filter;
+  document.querySelectorAll('.pill').forEach(p => {
+    p.className = 'pill';
+    if (p.dataset.filter === activeFilter)
+      p.classList.add(activeFilter === 'all' ? 'active-all' : 'active-' + activeFilter);
+  });
+  render();
+});
+
+load();
+render();
+</script>
+</body>
+</html>
